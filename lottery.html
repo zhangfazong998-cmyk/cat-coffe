@@ -263,6 +263,24 @@
       .ticket-actions { display: flex; gap: 10px; padding: 0 18px 16px; }
       .save-note { text-align: center; color: var(--muted); font-size: 13.5px; margin: 10px 0 0; }
       .save-note strong { color: var(--brand-strong); }
+      .save-status { text-align: center; font-size: 13.5px; font-weight: 700; margin: 8px 0 0; color: var(--muted); }
+      .save-status[hidden] { display: none; }
+      .save-status.ok { color: var(--good); }
+      .save-status.bad { color: var(--brand-strong); }
+      .save-retry {
+        margin-left: 8px;
+        min-height: 32px;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 2px solid var(--brand);
+        background: transparent;
+        color: var(--brand-strong);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .save-retry[hidden] { display: none; }
       .played-note { text-align: center; color: var(--muted); font-size: 13.5px; font-weight: 700; margin: 10px 0 0; }
       .played-note[hidden] { display: none; }
 
@@ -437,6 +455,7 @@
             </div>
           </div>
           <p class="save-note" id="saveNote">Show this voucher to <strong>our staff</strong> when you order and pay — it applies to this visit right away.</p>
+          <p class="save-status" id="saveStatus" hidden><span id="saveStatusText"></span><button type="button" class="save-retry" id="saveRetry" hidden>Retry saving</button></p>
         </div>
       </section>
 
@@ -828,6 +847,7 @@
           if (!p) return false;
           saveRecord({ id: p.id, code: data.code || '', dateKey: todayKey, redeemed: !!data.redeemed });
           showStoredResult(p, data.code || '', data.redeemed);
+          setSaveStatus('saved'); /* this record was just read back from the server */
           return true;
         }
 
@@ -871,15 +891,76 @@
           });
         }
 
-        /* Create today's draw in Firestore.
+        /* Create today's draw in Firestore, and keep trying until it lands.
            Winning draws use the voucher CODE itself as the doc id, written
            with a create-if-absent transaction: a code that already exists can
            never be written a second time, no matter which UID asks. If the
            server already holds a different record for that code, it wins.
            No-prize draws have no code; they keep the uid + date doc id,
-           which likewise makes a second create impossible. */
+           which likewise makes a second create impossible.
+           A failed write is NEVER silent: the voucher shows its save state,
+           the write retries automatically with backoff (and immediately when
+           the connection comes back), and re-entering the page backfills a
+           draw that only exists on this device. A voucher is only reported
+           saved once the server copy is confirmed. */
+        var syncTarget = null;   /* { prize, code } still needing a server copy */
+        var syncAttempts = 0;
+        var syncTimer = null;
+        var syncWaiting = false;
+
+        function setSaveStatus(state, errCode) {
+          var box = document.getElementById('saveStatus');
+          var text = document.getElementById('saveStatusText');
+          var retryBtn = document.getElementById('saveRetry');
+          if (!box || !text || !retryBtn) return;
+          retryBtn.hidden = true;
+          if (state === 'saved') {
+            box.hidden = false;
+            box.className = 'save-status ok';
+            text.textContent = 'Voucher saved ✓ Staff can look up this code.';
+          } else if (state === 'saving') {
+            box.hidden = false;
+            box.className = 'save-status';
+            text.textContent = 'Saving your voucher…';
+          } else if (state === 'waiting') {
+            box.hidden = false;
+            box.className = 'save-status';
+            text.textContent = 'Connecting — your voucher will be saved in a moment…';
+          } else if (state === 'retrying') {
+            box.hidden = false;
+            box.className = 'save-status bad';
+            text.textContent = 'Couldn\'t save your voucher yet — retrying automatically. Please keep this page open.';
+          } else if (state === 'failed') {
+            box.hidden = false;
+            box.className = 'save-status bad';
+            text.textContent = '⚠ Your voucher could not be saved' + (errCode ? ' (' + errCode + ')' : '') + '. Please keep this page open and tap "Retry saving" — or show staff this screen.';
+            retryBtn.hidden = false;
+          } else {
+            box.hidden = true;
+          }
+        }
+
         function writeDraw(p, code) {
-          if (backendState !== 'ready' || !db || !uid) return;
+          syncTarget = { prize: p, code: code || '' };
+          syncAttempts = 0;
+          attemptSync();
+        }
+
+        function attemptSync() {
+          if (!syncTarget) return;
+          var p = syncTarget.prize, code = syncTarget.code;
+          if (backendState !== 'ready' || !db || !uid) {
+            setSaveStatus('waiting');
+            if (!syncWaiting) {
+              syncWaiting = true;
+              waitForBackend(20000, function () {
+                syncWaiting = false;
+                if (syncTarget) attemptSync();
+              });
+            }
+            return;
+          }
+          setSaveStatus('saving');
           var record = {
             uid: uid,
             date: todayKey,
@@ -889,7 +970,7 @@
             redeemed: false
           };
           var targetRef = code ? db.collection('draws').doc(code) : myDocRef;
-          if (!targetRef) return;
+          if (!targetRef) { scheduleSyncRetry(null); return; }
           db.runTransaction(function (tx) {
             return tx.get(targetRef).then(function (snap) {
               if (snap.exists) return snap.data();
@@ -897,6 +978,9 @@
               return record;
             });
           }).then(function (finalData) {
+            syncAttempts = 0;
+            if (syncTarget && syncTarget.prize === p && syncTarget.code === code) syncTarget = null;
+            setSaveStatus('saved');
             if (finalData && finalData.prizeId &&
                 (finalData.prizeId !== p.id || (finalData.code || '') !== code)) {
               var fp = prizeById(finalData.prizeId);
@@ -904,10 +988,34 @@
                 saveRecord({ id: fp.id, code: finalData.code || '', dateKey: todayKey, redeemed: !!finalData.redeemed });
                 showPrize(fp);
                 showResult(fp, finalData.code || '', displayDateFromKey(finalData.date || todayKey), false, !!finalData.redeemed);
+                setSaveStatus('saved');
               }
             }
-          }).catch(function () { /* draw stays on this device only */ });
+          }).catch(function (err) {
+            if (err && err.code) lastBackendError = err.code;
+            scheduleSyncRetry(err);
+          });
         }
+
+        function scheduleSyncRetry(err) {
+          syncAttempts++;
+          if (syncAttempts > 5) {
+            setSaveStatus('failed', (err && err.code) ? err.code : lastBackendError);
+            return;
+          }
+          setSaveStatus('retrying');
+          var delays = [2000, 5000, 10000, 20000, 30000];
+          clearTimeout(syncTimer);
+          syncTimer = setTimeout(attemptSync, delays[syncAttempts - 1] || 30000);
+        }
+
+        document.getElementById('saveRetry').addEventListener('click', function () {
+          syncAttempts = 0;
+          attemptSync();
+        });
+        window.addEventListener('online', function () {
+          if (syncTarget) { syncAttempts = 0; attemptSync(); }
+        });
 
         /* If the gstatic SDK scripts were blocked, retry once from the npm CDN
            mirror before giving up on the backend. */
@@ -1134,23 +1242,37 @@
 
         function doStaffQuery(code) {
           staffShowMsg('Looking up…');
-          /* Fetch ALL records with this code, not just the first: if a code
-             somehow exists more than once, staff must see that and stop —
-             redeeming one copy would silently leave the others usable. */
-          db.collection('draws').where('code', '==', code).get()
-            .then(function (qs) {
-              if (qs.empty) {
+          var drawsRef = db.collection('draws');
+          /* Winning vouchers live under their code as the doc id, so read
+             that doc directly FIRST — it is the canonical record. Then also
+             scan by the code field to catch any legacy records stored under
+             uid_date ids: if a code exists more than once in total, staff
+             must see that and stop — redeeming one copy would silently
+             leave the others usable. */
+          drawsRef.doc(code).get()
+            .then(function (snap) {
+              return drawsRef.where('code', '==', code).get().then(function (qs) {
+                var docs = [];
+                var seen = {};
+                if (snap.exists) { docs.push(snap); seen[snap.id] = true; }
+                qs.forEach(function (d) {
+                  if (!seen[d.id]) { docs.push(d); seen[d.id] = true; }
+                });
+                return docs;
+              });
+            })
+            .then(function (docs) {
+              if (!docs.length) {
                 staffDoc = null;
                 staffShowMsg('No voucher found for this code — please check it and try again.');
                 return;
               }
-              if (qs.size > 1) {
+              if (docs.length > 1) {
                 staffDoc = null;
-                staffShowMsg('⚠ Duplicate code: ' + qs.size + ' records share this code. Do NOT redeem it — please report this to the owner.');
+                staffShowMsg('⚠ Duplicate code: ' + docs.length + ' records share this code. Do NOT redeem it — please report this to the owner.');
                 return;
               }
-              var doc = qs.docs[0];
-              staffDoc = { ref: doc.ref, data: doc.data() };
+              staffDoc = { ref: docs[0].ref, data: docs[0].data() };
               renderStaffResult();
             })
             .catch(function (err) {
