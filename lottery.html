@@ -806,22 +806,58 @@
           setupLocalCard();
         }
 
+        /* Find today's server draw for this UID, wherever it lives: winning
+           draws are stored under their voucher code as doc id, no-prize draws
+           and legacy records under uid + date. Returns the data or null. */
+        function findTodayDraw() {
+          return myDocRef.get().then(function (snap) {
+            if (snap.exists) return snap.data();
+            return db.collection('draws').where('uid', '==', uid).get().then(function (qs) {
+              var found = null;
+              qs.forEach(function (doc) {
+                var d = doc.data();
+                if (!found && d.date === todayKey) found = d;
+              });
+              return found;
+            });
+          });
+        }
+
+        function adoptServerDraw(data) {
+          var p = prizeById(data.prizeId);
+          if (!p) return false;
+          saveRecord({ id: p.id, code: data.code || '', dateKey: todayKey, redeemed: !!data.redeemed });
+          showStoredResult(p, data.code || '', data.redeemed);
+          return true;
+        }
+
         function checkToday() {
-          myDocRef.get().then(function (snap) {
+          var saved = loadRecord();
+          var savedIsToday = recordDateKey(saved) === todayKey;
+          var savedPrize = savedIsToday ? prizeById(saved.id) : null;
+          var savedCode = (savedPrize && saved.code) ? saved.code : '';
+
+          /* If this device holds a voucher code, look it up BY CODE first.
+             The code is the doc id, so an existing record is adopted as-is —
+             it is never re-written under a (possibly new) UID. */
+          var codeCheck = savedCode
+            ? db.collection('draws').doc(savedCode).get().then(function (snap) {
+                return snap.exists ? snap.data() : null;
+              })
+            : Promise.resolve(null);
+
+          var adoptedByCode = false;
+          codeCheck.then(function (byCode) {
+            if (byCode) { adoptedByCode = adoptServerDraw(byCode); return null; }
+            return findTodayDraw();
+          }).then(function (byUid) {
             cardFlowDone = true;
-            if (snap.exists) {
-              var data = snap.data();
-              var p = prizeById(data.prizeId);
-              if (p) {
-                saveRecord({ id: p.id, code: data.code || '', dateKey: todayKey, redeemed: !!data.redeemed });
-                showStoredResult(p, data.code || '', data.redeemed);
-                return;
-              }
-            }
-            /* No server record for today. If this device already revealed a card
-               while offline, keep that result and sync it up instead of re-drawing. */
-            var saved = loadRecord();
-            var savedPrize = (recordDateKey(saved) === todayKey) ? prizeById(saved.id) : null;
+            if (adoptedByCode) return;
+            if (byUid && adoptServerDraw(byUid)) return;
+            /* No server record for today. If this device already revealed a
+               card while offline, keep that result and sync it up instead of
+               re-drawing. writeDraw creates by code id, so a code that is
+               already on the server can never be duplicated. */
             if (savedPrize) {
               showStoredResult(savedPrize, saved.code || '', saved.redeemed);
               writeDraw(savedPrize, saved.code || '');
@@ -835,10 +871,15 @@
           });
         }
 
-        /* Create today's draw in Firestore. The doc id (uid + date) makes a second
-           create impossible; if a record already exists, the server copy wins. */
+        /* Create today's draw in Firestore.
+           Winning draws use the voucher CODE itself as the doc id, written
+           with a create-if-absent transaction: a code that already exists can
+           never be written a second time, no matter which UID asks. If the
+           server already holds a different record for that code, it wins.
+           No-prize draws have no code; they keep the uid + date doc id,
+           which likewise makes a second create impossible. */
         function writeDraw(p, code) {
-          if (backendState !== 'ready' || !myDocRef) return;
+          if (backendState !== 'ready' || !db || !uid) return;
           var record = {
             uid: uid,
             date: todayKey,
@@ -847,10 +888,12 @@
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
             redeemed: false
           };
+          var targetRef = code ? db.collection('draws').doc(code) : myDocRef;
+          if (!targetRef) return;
           db.runTransaction(function (tx) {
-            return tx.get(myDocRef).then(function (snap) {
+            return tx.get(targetRef).then(function (snap) {
               if (snap.exists) return snap.data();
-              tx.set(myDocRef, record);
+              tx.set(targetRef, record);
               return record;
             });
           }).then(function (finalData) {
@@ -919,11 +962,11 @@
             db = firebase.firestore();
           } catch (e) { startLocalFallback(); return; }
 
-          /* In-memory auth persistence: the default localStorage-backed session
-             can stall or fail inside embedded webviews where storage is blocked,
-             which left the backend stuck on "connecting" forever. The page's own
-             on-device record still enforces one draw per day on this device. */
-          fbAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(function () {});
+          /* LOCAL persistence: keep the same anonymous UID across reloads and
+             new tabs on this device. With NONE, every reload minted a fresh
+             UID, and the on-device voucher code was then re-written under the
+             new UID — producing duplicate Firestore records for one code. */
+          fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
 
           /* Slow networks get the local card after 9s, but this no longer
              latches: a late sign-in still upgrades the page to 'ready'. */
@@ -1091,11 +1134,19 @@
 
         function doStaffQuery(code) {
           staffShowMsg('Looking up…');
-          db.collection('draws').where('code', '==', code).limit(1).get()
+          /* Fetch ALL records with this code, not just the first: if a code
+             somehow exists more than once, staff must see that and stop —
+             redeeming one copy would silently leave the others usable. */
+          db.collection('draws').where('code', '==', code).get()
             .then(function (qs) {
               if (qs.empty) {
                 staffDoc = null;
                 staffShowMsg('No voucher found for this code — please check it and try again.');
+                return;
+              }
+              if (qs.size > 1) {
+                staffDoc = null;
+                staffShowMsg('⚠ Duplicate code: ' + qs.size + ' records share this code. Do NOT redeem it — please report this to the owner.');
                 return;
               }
               var doc = qs.docs[0];
@@ -1127,21 +1178,46 @@
 
         staffRedeemBtn.addEventListener('click', function () {
           if (!staffDoc || staffDoc.data.redeemed) return;
+          var code = staffDoc.data.code || '';
           staffRedeemBtn.disabled = true;
           staffRedeemBtn.textContent = 'Redeeming…';
-          staffDoc.ref.update({
-            redeemed: true,
-            redeemedAt: firebase.firestore.FieldValue.serverTimestamp()
-          }).then(function () {
-            return staffDoc.ref.get();
-          }).then(function (snap) {
-            staffDoc.data = snap.data();
-            renderStaffResult();
-          }).catch(function (err) {
+          function redeemFailed(msg) {
             staffRedeemBtn.disabled = false;
             staffRedeemBtn.textContent = 'Redeem this voucher';
-            staffMsg.textContent = 'Redemption failed' + (err && err.code ? ' (' + err.code + ')' : '') + ' — please check the connection and try again.';
+            staffMsg.textContent = msg;
             staffMsg.hidden = false;
+          }
+          /* Re-check for duplicates right before redeeming, then redeem in a
+             transaction so the same voucher can't be redeemed twice at once. */
+          var dupCheck = code
+            ? db.collection('draws').where('code', '==', code).get()
+            : Promise.resolve(null);
+          dupCheck.then(function (qs) {
+            if (qs && qs.size > 1) {
+              redeemFailed('⚠ Duplicate code: ' + qs.size + ' records share this code. Redemption stopped — please report this to the owner.');
+              return null;
+            }
+            return db.runTransaction(function (tx) {
+              return tx.get(staffDoc.ref).then(function (snap) {
+                if (!snap.exists) throw new Error('missing');
+                var d = snap.data();
+                if (d.redeemed) return d;
+                tx.update(staffDoc.ref, {
+                  redeemed: true,
+                  redeemedAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                d.redeemed = true;
+                return d;
+              });
+            });
+          }).then(function (finalData) {
+            if (!finalData) return; /* duplicate stopped the redemption */
+            return staffDoc.ref.get().then(function (snap) {
+              staffDoc.data = snap.data();
+              renderStaffResult();
+            });
+          }).catch(function (err) {
+            redeemFailed('Redemption failed' + (err && err.code ? ' (' + err.code + ')' : '') + ' — please check the connection and try again.');
           });
         });
 
