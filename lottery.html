@@ -327,6 +327,90 @@
       .card-loading[hidden] { display: none; }
       .btn:disabled { opacity: .55; cursor: default; }
 
+      /* ---------- Referral ---------- */
+      .referral-entry {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 14px 16px;
+        margin-bottom: 14px;
+      }
+      .referral-entry[hidden] { display: none; }
+      .referral-title { margin: 0; font-weight: 800; font-size: 15.5px; }
+      .referral-sub { margin: 3px 0 10px; color: var(--muted); font-size: 13.5px; }
+      .referral-form { display: flex; gap: 10px; }
+      .referral-form input {
+        flex: 1; min-width: 0;
+        font-family: "Fredoka", monospace;
+        font-size: 16px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        padding: 10px 14px;
+        border-radius: 14px;
+        border: 2px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .referral-form input:focus { outline: none; border-color: var(--brand); }
+      .referral-form .btn { flex: 0 0 auto; }
+      .referral-msg { margin: 10px 0 0; font-weight: 700; font-size: 14px; color: var(--muted); }
+      .referral-msg[hidden] { display: none; }
+      .referral-msg.ok { color: var(--good); }
+      .referral-msg.bad { color: var(--brand-strong); }
+      .referral-applied {
+        margin: 0 0 14px;
+        background: var(--surface-2);
+        border: 1px dashed var(--gold-deep);
+        border-radius: 14px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .referral-applied[hidden] { display: none; }
+      .referral-applied strong { color: var(--brand-strong); }
+
+      .invite { margin-top: 30px; }
+      .invite h2 {
+        font-family: "Fredoka", sans-serif;
+        font-size: 21px;
+        margin: 0 0 4px;
+      }
+      .invite h2 .en {
+        font-size: 13px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-left: 6px;
+      }
+      .invite .lead { margin: 0 0 12px; color: var(--muted); font-size: 14.5px; }
+      .invite-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 16px 18px;
+      }
+      .invite-label { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+      .invite-code-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+      .invite-code {
+        font-family: "Fredoka", monospace;
+        font-size: clamp(21px, 6vw, 26px);
+        letter-spacing: 1.5px;
+        color: var(--brand-strong);
+        font-weight: 700;
+      }
+      .invite-code-row .btn { flex: 0 0 auto; min-height: 44px; }
+      .invite-note { margin: 10px 0 0; color: var(--muted); font-size: 13.5px; }
+      .reward-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+      .reward-list li {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 11px 14px;
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      }
+      .reward-list .r-code { font-family: "Fredoka", monospace; font-weight: 700; letter-spacing: 1px; font-size: 16px; }
+      .reward-list .r-meta { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+      .reward-list .r-status { font-weight: 800; font-size: 13.5px; flex: 0 0 auto; }
+      .rewards-empty { margin: 12px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+
       /* ---------- Staff redeem ---------- */
       .staff { margin-top: 30px; }
       .staff h2 {
@@ -415,6 +499,16 @@
         <h2>Your card <span class="en">Scratch to reveal</span></h2>
         <p class="lead">Scratch the gold coating with your finger or mouse — scratch about half and your prize reveals automatically.</p>
 
+        <div class="referral-entry" id="referralEntry">
+          <p class="referral-title">Referred by a friend? Enter their code</p>
+          <p class="referral-sub">Add a friend's referral code before you scratch — it's checked when you draw, and they'll earn a ₱50 off voucher as a thank-you.</p>
+          <div class="referral-form">
+            <input id="referralInput" type="text" placeholder="Friend's code, e.g. CAT-AB3DE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Referral code" />
+          </div>
+          <p class="referral-msg" id="referralMsg" hidden></p>
+        </div>
+        <p class="referral-applied" id="referralApplied" hidden></p>
+
         <div class="scratch-wrap" id="scratchWrap">
           <div class="prize-under" id="prizeUnder" aria-live="polite">
             <svg class="paw" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 13.2c2.9 0 5.6 2.3 5.6 4.7 0 1.6-1.2 2.6-2.9 2.6-1 0-1.7-.4-2.7-.4s-1.7.4-2.7.4c-1.7 0-2.9-1-2.9-2.6 0-2.4 2.7-4.7 5.6-4.7ZM6.2 8.4c1 .3 1.5 1.6 1.1 2.9-.4 1.3-1.5 2.1-2.5 1.8-1-.3-1.5-1.6-1.1-2.9.4-1.3 1.5-2.1 2.5-1.8Zm11.6 0c1-.3 2.1.5 2.5 1.8.4 1.3-.1 2.6-1.1 2.9-1 .3-2.1-.5-2.5-1.8-.4-1.3.1-2.6 1.1-2.9ZM9.3 3.6c1.1.1 1.9 1.4 1.8 2.8-.1 1.4-1 2.5-2.1 2.4C7.9 8.7 7.1 7.4 7.2 6c.1-1.4 1-2.5 2.1-2.4Zm5.4 0c1.1-.1 2 1 2.1 2.4.1 1.4-.7 2.7-1.8 2.8-1.1.1-2-1-2.1-2.4-.1-1.4.7-2.7 1.8-2.8Z"/></svg>
@@ -459,6 +553,20 @@
         </div>
       </section>
 
+      <section class="invite" aria-label="Invite friends and earn">
+        <h2>Invite &amp; earn <span class="en">Refer a friend</span></h2>
+        <p class="lead">Every guest gets their own referral code. Share yours — when a new guest enters it as they scratch, you earn a ₱50 off voucher.</p>
+        <div class="invite-card">
+          <span class="invite-label">Your referral code</span>
+          <div class="invite-code-row">
+            <span class="invite-code" id="myReferralCode">Getting your code…</span>
+            <button type="button" class="btn btn-ghost" id="copyReferralBtn">Copy code</button>
+          </div>
+          <p class="invite-note">Send this code to a friend who hasn't played yet. They enter it on this page when they visit — one code per new guest, and you can't use your own code.</p>
+        </div>
+        <div id="referralRewards" aria-live="polite"></div>
+      </section>
+
       <section class="prizes" aria-label="Prizes">
         <h2>Prizes <span class="en">What you can win</span></h2>
         <ul class="prize-list">
@@ -479,6 +587,7 @@
           <li>Show your winning voucher to staff when you order and pay so they can redeem it. Win "Free order" and this bill is on us.</li>
           <li>Each voucher can be used once, this visit only. It expires when you leave, can't be exchanged for cash, and can't be combined with other offers.</li>
           <li>The 10% discount applies to the whole bill (free order excluded); discounts never exceed the bill total.</li>
+          <li>Referrals: a new guest can enter one friend's referral code, once only. The friend then earns a ₱50 off voucher, shown on this page under "Invite &amp; earn" — show its code to staff when ordering to use it. One referral voucher per order; it can't be exchanged for cash.</li>
         </ol>
       </section>
 
@@ -799,16 +908,19 @@
           showResult(p, code || '', displayDateFromKey(todayKey), false, !!redeemedFlag);
           playedNote.hidden = false;
           cardLoading.hidden = true;
+          renderReferredState();
         }
 
         /* Settle the card from the on-device once-a-day record. Used whenever the
            server copy cannot be consulted, whatever the connection state. */
         function setupLocalCard() {
+          ensureLocalReferralCode();
           if (cardFlowDone) return;
           cardFlowDone = true;
           var saved = loadRecord();
           var savedPrize = (recordDateKey(saved) === todayKey) ? prizeById(saved.id) : null;
           if (savedPrize) {
+            if (saved.referredBy) usedReferrerCode = saved.referredBy;
             showStoredResult(savedPrize, saved.code || '', saved.redeemed);
           } else {
             drawPrize();
@@ -835,7 +947,10 @@
               var found = null;
               qs.forEach(function (doc) {
                 var d = doc.data();
-                if (!found && d.date === todayKey) found = d;
+                /* Referral-reward vouchers (referral == true) share the
+                   referrer's uid and the day they were earned — they are NOT
+                   today's draw. */
+                if (!found && d.date === todayKey && d.referral !== true) found = d;
               });
               return found;
             });
@@ -845,7 +960,8 @@
         function adoptServerDraw(data) {
           var p = prizeById(data.prizeId);
           if (!p) return false;
-          saveRecord({ id: p.id, code: data.code || '', dateKey: todayKey, redeemed: !!data.redeemed });
+          if (data.referredBy) usedReferrerCode = data.referredBy;
+          saveRecord({ id: p.id, code: data.code || '', dateKey: todayKey, redeemed: !!data.redeemed, referredBy: data.referredBy || '', referrerUid: '' });
           showStoredResult(p, data.code || '', data.redeemed);
           setSaveStatus('saved'); /* this record was just read back from the server */
           return true;
@@ -880,6 +996,7 @@
                already on the server can never be duplicated. */
             if (savedPrize) {
               showStoredResult(savedPrize, saved.code || '', saved.redeemed);
+              applySavedReferrer(saved);
               writeDraw(savedPrize, saved.code || '');
               return;
             }
@@ -969,6 +1086,7 @@
             createdAt: firebase.firestore.FieldValue.serverTimestamp(),
             redeemed: false
           };
+          if (drawReferredBy) record.referredBy = drawReferredBy;
           var targetRef = code ? db.collection('draws').doc(code) : myDocRef;
           if (!targetRef) { scheduleSyncRetry(null); return; }
           db.runTransaction(function (tx) {
@@ -981,6 +1099,9 @@
             syncAttempts = 0;
             if (syncTarget && syncTarget.prize === p && syncTarget.code === code) syncTarget = null;
             setSaveStatus('saved');
+            /* The draw is safely on the server: if a friend's referral code
+               was used, the referrer now earns their ₱50 off voucher. */
+            if (drawReferredBy && drawReferrerUid) issueReferrerReward();
             if (finalData && finalData.prizeId &&
                 (finalData.prizeId !== p.id || (finalData.code || '') !== code)) {
               var fp = prizeById(finalData.prizeId);
@@ -1013,6 +1134,287 @@
           syncAttempts = 0;
           attemptSync();
         });
+
+        /* ---------- Referral codes (lightweight, no names or phone numbers) ----------
+           Referral codes live in their own Firestore collection, `referrals`:
+           doc id = the code itself (CAT-XXXXX), fields { ownerUid, code,
+           createdAt }. They are never stored in `draws` — the draws create
+           rule requires a full draw record and would reject them.
+           - A draw made with a friend's code carries `referredBy` = that code
+             on the draw document itself.
+           - The referrer's reward is a normal voucher doc in `draws` (doc id
+             = its own code CC-V50-XXXXX, prizeId 'off-50', referral: true,
+             referredByUid = the new guest's uid, uid = the referrer), so
+             staff redeem it with the same lookup as any scratch prize. */
+        var REF_CODE_KEY = 'catCoffeReferralCodeV1';
+        var myReferralCode = null;
+        var usedReferrerCode = null;   /* referral code applied to today's draw, if any */
+        var drawReferredBy = null;     /* validated referrer code for the pending draw save */
+        var drawReferrerUid = null;    /* owner uid of drawReferredBy */
+        var referrerRewardIssued = false;
+        var revealInProgress = false;
+
+        function loadLocal(key) {
+          try { return window.localStorage.getItem(key) || null; } catch (e) { return null; }
+        }
+        function saveLocal(key, val) {
+          try { window.localStorage.setItem(key, val); } catch (e) {}
+        }
+
+        function makeRefCode() {
+          var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+          var s = '';
+          for (var i = 0; i < 5; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+          return 'CAT-' + s;
+        }
+        function isRefCodeFormat(code) {
+          return typeof code === 'string' && /^CAT-[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{5}$/.test(code);
+        }
+
+        function renderMyReferralCode() {
+          var el = document.getElementById('myReferralCode');
+          if (el) el.textContent = myReferralCode || 'Getting your code…';
+        }
+
+        function renderReferredState() {
+          var entry = document.getElementById('referralEntry');
+          var applied = document.getElementById('referralApplied');
+          if (usedReferrerCode) {
+            if (entry) entry.hidden = true;
+            if (applied) {
+              applied.hidden = false;
+              applied.innerHTML = 'Referral applied: <strong></strong> — your friend earns a ₱50 off voucher. Thank you!';
+              applied.querySelector('strong').textContent = usedReferrerCode;
+            }
+          } else if (revealed) {
+            /* Today's card is already drawn — a code can only be added at
+               draw time, and only once. */
+            if (entry) entry.hidden = true;
+            if (applied) applied.hidden = true;
+          } else {
+            if (entry) entry.hidden = false;
+            if (applied) applied.hidden = true;
+          }
+        }
+
+        function referralMsg(text, kind) {
+          var el = document.getElementById('referralMsg');
+          if (!el) return;
+          el.textContent = text;
+          el.className = 'referral-msg' + (kind ? ' ' + kind : '');
+          el.hidden = false;
+        }
+
+        /* Give this device a referral code right away (from the on-device
+           copy, or a fresh one). Codes minted by the old CC-REF- and REF-
+           formats are replaced with CAT- codes. Registering the code on the
+           server happens in ensureReferralCode once signed in. */
+        function ensureLocalReferralCode() {
+          if (!myReferralCode) {
+            var stored = loadLocal(REF_CODE_KEY);
+            myReferralCode = isRefCodeFormat(stored) ? stored : makeRefCode();
+            saveLocal(REF_CODE_KEY, myReferralCode);
+          }
+          renderMyReferralCode();
+        }
+
+        /* Find this UID's referral code on the server: if one already
+           exists, reuse it; otherwise register the on-device code in the
+           `referrals` collection (create-if-absent under the code itself
+           as doc id). */
+        function ensureReferralCode() {
+          ensureLocalReferralCode();
+          if (!db || !uid) return;
+          db.collection('referrals').where('ownerUid', '==', uid).limit(1).get().then(function (qs) {
+            var found = null;
+            qs.forEach(function (doc) { if (!found) found = doc.data(); });
+            if (found && found.code && isRefCodeFormat(found.code)) {
+              if (found.code !== myReferralCode) {
+                myReferralCode = found.code;
+                saveLocal(REF_CODE_KEY, myReferralCode);
+                renderMyReferralCode();
+              }
+              return;
+            }
+            /* An old REF- code on the server is superseded: register this
+               device's CAT- code instead of adopting the old one. The old
+               code's document stays in `referrals`, so a friend who already
+               has it can still enter it and it still validates. */
+            registerReferralCode(myReferralCode, 0);
+          }).catch(function () { /* code stays usable on-device; retried next visit */ });
+        }
+
+        function registerReferralCode(code, attempt) {
+          if (!db || !uid) return;
+          var ref = db.collection('referrals').doc(code);
+          db.runTransaction(function (tx) {
+            return tx.get(ref).then(function (snap) {
+              if (snap.exists) return snap.data().ownerUid === uid ? 'mine' : 'taken';
+              tx.set(ref, {
+                ownerUid: uid,
+                code: code,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+              return 'created';
+            });
+          }).then(function (outcome) {
+            if (outcome === 'taken' && (attempt || 0) < 5) {
+              myReferralCode = makeRefCode();
+              saveLocal(REF_CODE_KEY, myReferralCode);
+              renderMyReferralCode();
+              registerReferralCode(myReferralCode, (attempt || 0) + 1);
+            }
+          }).catch(function () { /* retried next visit */ });
+        }
+
+        /* Restore a validated referrer from the on-device copy of today's
+           draw (e.g. the card was revealed before sign-in finished), so the
+           backfill save still carries `referredBy` and earns the reward. */
+        function applySavedReferrer(saved) {
+          if (saved && saved.referredBy && saved.referrerUid) {
+            drawReferredBy = saved.referredBy;
+            drawReferrerUid = saved.referrerUid;
+            usedReferrerCode = saved.referredBy;
+          }
+        }
+
+        /* Vouchers this guest has earned by referring friends: their own
+           draws documents flagged referral == true. */
+        function loadReferralRewards() {
+          if (!db || !uid) return;
+          db.collection('draws').where('uid', '==', uid).get().then(function (qs) {
+            var rewards = [];
+            qs.forEach(function (doc) {
+              var d = doc.data();
+              if (d.referral === true) rewards.push(d);
+            });
+            var box = document.getElementById('referralRewards');
+            if (!box) return;
+            if (!rewards.length) {
+              box.innerHTML = '<p class="rewards-empty">No referral vouchers yet — share your code and your first ₱50 off voucher will appear here.</p>';
+              return;
+            }
+            var html = '<ul class="reward-list">';
+            for (var i = 0; i < rewards.length; i++) {
+              var r = rewards[i];
+              html += '<li><span><span class="r-code"></span>' +
+                '<span class="r-meta">₱50 off · Earned ' + (r.date ? displayDateFromKey(r.date) : '') + ' · Show this code to staff when you order</span></span>' +
+                '<span class="r-status ' + (r.redeemed ? 'status-used' : 'status-ok') + '">' + (r.redeemed ? 'Redeemed' : 'Ready to use') + '</span></li>';
+            }
+            html += '</ul>';
+            box.innerHTML = html;
+            var codes = box.querySelectorAll('.r-code');
+            for (var j = 0; j < rewards.length && j < codes.length; j++) {
+              codes[j].textContent = rewards[j].code || '';
+            }
+          }).catch(function () {});
+        }
+
+        /* Issue the referrer's ₱50 off voucher — exactly one per referred
+           guest. Called once the referred guest's draw has saved. First
+           check no reward already exists for this referred guest, then
+           create the voucher in `draws` under its own code (create-if-
+           absent in a transaction), so staff redeem it through the usual
+           code lookup. */
+        function issueReferrerReward() {
+          if (!db || !uid || !drawReferrerUid || referrerRewardIssued) return;
+          referrerRewardIssued = true;
+          db.collection('draws').where('referredByUid', '==', uid).limit(1).get().then(function (qs) {
+            var exists = false;
+            qs.forEach(function (doc) { if (doc.data().referral === true) exists = true; });
+            if (exists) return null;
+            return createReferralRewardVoucher(0);
+          }).catch(function () { referrerRewardIssued = false; });
+        }
+
+        function createReferralRewardVoucher(attempt) {
+          var vcode = makeCode('V50');
+          var ref = db.collection('draws').doc(vcode);
+          var record = {
+            uid: drawReferrerUid,
+            date: todayKey,
+            prizeId: 'off-50',
+            code: vcode,
+            redeemed: false,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            referral: true,
+            referredByUid: uid
+          };
+          return db.runTransaction(function (tx) {
+            return tx.get(ref).then(function (snap) {
+              if (snap.exists) return false;
+              tx.set(ref, record);
+              return true;
+            });
+          }).then(function (created) {
+            if (!created && (attempt || 0) < 3) return createReferralRewardVoucher((attempt || 0) + 1);
+            return created;
+          });
+        }
+
+        /* Validate the code in the "Referred by a friend?" box at draw time:
+           it must exist in `referrals` and belong to someone else. Calls
+           done(code, ownerUid) when valid; on any problem it shows an error
+           and calls done(null) so the draw goes ahead without a referrer. */
+        function validateReferrer(entered, done) {
+          if (!entered) { done(null); return; }
+          ensureLocalReferralCode();
+          if (myReferralCode && entered === myReferralCode) {
+            referralMsg('That\'s your own referral code — it has to be a friend\'s code. Your card was counted without a referrer.', 'bad');
+            done(null);
+            return;
+          }
+          function check() {
+            db.collection('referrals').doc(entered).get().then(function (snap) {
+              if (!snap.exists) {
+                referralMsg('That referral code was not found — please check it. Your card was counted without a referrer.', 'bad');
+                done(null);
+                return;
+              }
+              var ownerUid = snap.data().ownerUid;
+              if (!ownerUid || ownerUid === uid) {
+                referralMsg('That\'s your own referral code — it has to be a friend\'s code. Your card was counted without a referrer.', 'bad');
+                done(null);
+                return;
+              }
+              done(entered, ownerUid);
+            }).catch(function () {
+              referralMsg('We couldn\'t check that referral code — your card was counted without a referrer.', 'bad');
+              done(null);
+            });
+          }
+          if (backendState === 'ready' && db && uid) { check(); return; }
+          waitForBackend(8000, function (ok) {
+            if (ok && db && uid) check();
+            else {
+              referralMsg('We couldn\'t check that referral code — your card was counted without a referrer.', 'bad');
+              done(null);
+            }
+          });
+        }
+
+        ensureLocalReferralCode();
+
+        document.getElementById('copyReferralBtn').addEventListener('click', function () {
+          ensureLocalReferralCode();
+          var btn = this;
+          function done() {
+            var old = btn.textContent;
+            btn.textContent = 'Copied ✓';
+            setTimeout(function () { btn.textContent = old; }, 1600);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(myReferralCode || '').then(done, done);
+          } else {
+            var ta = document.createElement('textarea');
+            ta.value = myReferralCode || '';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (err) {}
+            document.body.removeChild(ta);
+            done();
+          }
+        });
         window.addEventListener('online', function () {
           if (syncTarget) { syncAttempts = 0; attemptSync(); }
         });
@@ -1039,13 +1441,15 @@
           uid = user.uid;
           myDocRef = db.collection('draws').doc(uid + '_' + todayKey);
           setBackendState('ready');
+          ensureReferralCode();
+          loadReferralRewards();
           if (!cardFlowDone) { checkToday(); return; }
           /* The card was already settled from the on-device record while offline:
              sync that draw up so staff can find and redeem it. */
           if (revealed && currentPrize) {
             var saved = loadRecord();
             var sp = (recordDateKey(saved) === todayKey) ? prizeById(saved.id) : null;
-            if (sp) writeDraw(sp, saved.code || '');
+            if (sp) { applySavedReferrer(saved); writeDraw(sp, saved.code || ''); }
           } else if (!scratchStarted) {
             checkToday();
           }
@@ -1101,17 +1505,33 @@
         }
 
         function reveal() {
-          if (revealed || !currentPrize) return;
+          if (revealed || revealInProgress || !currentPrize) return;
+          revealInProgress = true;
           var p = currentPrize;
           var code = p.id === 'none' ? '' : makeCode(p.tag);
-          saveRecord({ id: p.id, code: code, dateKey: todayKey, redeemed: false });
-          showResult(p, code, manilaDate(0), true, false);
-          writeDraw(p, code);
+          /* A referrer code counts only at draw time, and only once: if
+             today's draw already carries one, the box is ignored. */
+          var input = document.getElementById('referralInput');
+          var entered = (!usedReferrerCode && !drawReferredBy && input)
+            ? (input.value || '').trim().toUpperCase() : '';
+          validateReferrer(entered, function (refCode, refOwnerUid) {
+            revealInProgress = false;
+            if (refCode) {
+              drawReferredBy = refCode;
+              drawReferrerUid = refOwnerUid;
+              usedReferrerCode = refCode;
+            }
+            saveRecord({ id: p.id, code: code, dateKey: todayKey, redeemed: false, referredBy: drawReferredBy || '', referrerUid: drawReferrerUid || '' });
+            renderReferredState();
+            showResult(p, code, manilaDate(0), true, false);
+            writeDraw(p, code);
+          });
         }
 
         function showResult(p, code, dateStr, fresh, redeemedFlag) {
           revealed = true;
           canScratch = false;
+          renderReferredState();
           canvas.classList.add('gone');
           hint.classList.add('gone');
           revealBtn.hidden = true;
