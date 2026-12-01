@@ -431,6 +431,61 @@
       .reward-list .r-status { font-weight: 800; font-size: 13.5px; flex: 0 0 auto; }
       .rewards-empty { margin: 12px 0 0; color: var(--muted); font-size: 14px; font-weight: 600; }
 
+      /* ---------- Account sign-in ---------- */
+      .account { margin-top: 16px; scroll-margin-top: 52px; }
+      .account h2 {
+        font-family: "Fredoka", sans-serif;
+        font-size: 18px;
+        margin: 0 0 2px;
+      }
+      .account h2 .en {
+        font-size: 11px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; margin-left: 6px;
+      }
+      .account .lead { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+      .account-card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+        padding: 12px 14px;
+      }
+      .account [hidden] { display: none; }
+      .btn-facebook { background: #1877f2; color: #ffffff; width: 100%; }
+      .btn-facebook:active { background: #1463cc; }
+      .account-or {
+        display: flex; align-items: center; gap: 10px;
+        margin: 12px 0 10px;
+        color: var(--muted); font-size: 12.5px; font-weight: 700;
+      }
+      .account-or::before, .account-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+      .account-form { display: grid; gap: 8px; }
+      .account-form input {
+        width: 100%;
+        font-family: inherit;
+        font-size: 15px;
+        padding: 10px 14px;
+        border-radius: 14px;
+        border: 2px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .account-form input:focus { outline: none; border-color: var(--brand); }
+      .account-actions { display: flex; gap: 10px; margin-top: 10px; }
+      .link-btn {
+        background: none; border: none;
+        color: var(--brand-strong);
+        font-family: inherit; font-size: 13.5px; font-weight: 800;
+        cursor: pointer; padding: 6px 2px; margin-top: 4px;
+        text-decoration: underline;
+      }
+      .account-msg { margin: 10px 0 0; font-weight: 700; font-size: 14px; color: var(--muted); }
+      .account-msg[hidden] { display: none; }
+      .account-msg.ok { color: var(--good); }
+      .account-msg.bad { color: var(--brand-strong); }
+      .account-who { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+      .account-who strong { color: var(--brand-strong); }
+      .account-note { margin: 0 0 10px; color: var(--muted); font-size: 13.5px; }
+
       /* ---------- Staff redeem ---------- */
       .staff { margin-top: 16px; scroll-margin-top: 52px; }
       .staff h2 {
@@ -489,6 +544,7 @@
         <a href="#scratch" class="toc-main">Scratch</a>
         <a href="#prizes">Prizes</a>
         <a href="#invite">Invite · ₱50</a>
+        <a href="#account">Account</a>
         <a href="#rules">Rules</a>
         <a href="#staff">Staff</a>
       </nav>
@@ -578,6 +634,32 @@
           </div>
           <p class="save-note" id="saveNote">Show this voucher to <strong>our staff</strong> when you order and pay — it applies to this visit right away.</p>
           <p class="save-status" id="saveStatus" hidden><span id="saveStatusText"></span><button type="button" class="save-retry" id="saveRetry" hidden>Retry saving</button></p>
+        </div>
+      </section>
+
+      <section class="account" id="account" aria-label="Account sign-in">
+        <h2>Your account <span class="en">Optional sign-in</span></h2>
+        <p class="lead">Playing as a guest is fine — no account needed to scratch. Sign in only if you want your referral code and referral vouchers to stay yours on any phone or browser, even after clearing browser data.</p>
+        <div class="account-card">
+          <div id="accountSignedOut">
+            <button type="button" class="btn btn-facebook" id="fbBtn">Continue with Facebook</button>
+            <div class="account-or"><span>or with email</span></div>
+            <div class="account-form">
+              <input id="accountEmail" type="email" placeholder="Email address" autocomplete="email" aria-label="Email address" />
+              <input id="accountPassword" type="password" placeholder="Password (at least 6 characters)" autocomplete="current-password" aria-label="Password" />
+            </div>
+            <div class="account-actions">
+              <button type="button" class="btn btn-primary" id="emailLoginBtn">Log in</button>
+              <button type="button" class="btn btn-ghost" id="emailRegisterBtn">Create account</button>
+            </div>
+            <button type="button" class="link-btn" id="forgotBtn">Forgot password?</button>
+          </div>
+          <div id="accountSignedIn" hidden>
+            <p class="account-who">Signed in as <strong id="accountWho"></strong></p>
+            <p class="account-note">Your referral code and referral vouchers are saved to this account — sign in on any phone or browser to see them again.</p>
+            <button type="button" class="btn btn-ghost" id="signOutBtn">Sign out</button>
+          </div>
+          <p class="account-msg" id="accountMsg" hidden></p>
         </div>
       </section>
 
@@ -797,7 +879,7 @@
           if (backendState === 'ready') return;
           setBackendState('connecting');
           if (!window.firebase || !fbAuth) { initBackend(); return; }
-          if (!uid) {
+          if (!fbAuth.currentUser) {
             fbAuth.signInAnonymously().catch(function (err) {
               lastBackendError = (err && err.code) ? err.code : 'auth/unknown';
               setBackendState('down');
@@ -1447,6 +1529,219 @@
           if (syncTarget) { syncAttempts = 0; attemptSync(); }
         });
 
+        /* ---------- Optional account sign-in (Facebook / email) ----------
+           Playing never requires an account: guests stay on the anonymous
+           sign-in. An account only makes the referral code and referral
+           vouchers follow the person across devices and browsers.
+           Signing in while anonymous LINKS the credential to the anonymous
+           account (linkWithPopup / linkWithCredential), so the current
+           referral code, today's draw and unredeemed vouchers carry over.
+           If the credential already belongs to an existing account, we sign
+           in to that account instead and adopt ITS referral code (handled
+           by onSignedIn when the uid changes). */
+        var currentUser = null;
+
+        function accountMsg(text, kind) {
+          var el = document.getElementById('accountMsg');
+          if (!el) return;
+          el.textContent = text;
+          el.className = 'account-msg' + (kind ? ' ' + kind : '');
+          el.hidden = false;
+        }
+
+        function setAccountBusy(busy) {
+          var ids = ['fbBtn', 'emailLoginBtn', 'emailRegisterBtn', 'forgotBtn', 'signOutBtn'];
+          for (var i = 0; i < ids.length; i++) {
+            var b = document.getElementById(ids[i]);
+            if (b) b.disabled = busy;
+          }
+        }
+
+        function renderAccountUI() {
+          var out = document.getElementById('accountSignedOut');
+          var inn = document.getElementById('accountSignedIn');
+          if (!out || !inn) return;
+          var signedIn = !!(currentUser && !currentUser.isAnonymous);
+          out.hidden = signedIn;
+          inn.hidden = !signedIn;
+          if (signedIn) {
+            var who = document.getElementById('accountWho');
+            if (who) who.textContent = currentUser.email || currentUser.displayName || 'your account';
+          }
+        }
+
+        function friendlyAuthError(err, provider) {
+          var code = (err && err.code) ? err.code : '';
+          var label = provider === 'facebook' ? 'Facebook' : 'Email';
+          switch (code) {
+            case 'auth/operation-not-allowed':
+            case 'auth/configuration-not-found':
+              return label + ' sign-in isn\'t switched on yet — please use the other sign-in method, or ask our staff for help.';
+            case 'auth/invalid-email':
+              return 'That email address doesn\'t look right — please check it and try again.';
+            case 'auth/weak-password':
+              return 'That password is too short — please use at least 6 characters.';
+            case 'auth/user-not-found':
+              return 'No account found for that email — tap "Create account" to register first.';
+            case 'auth/wrong-password':
+            case 'auth/invalid-credential':
+              return 'That email and password don\'t match — please try again.';
+            case 'auth/email-already-in-use':
+              return 'That email already has an account — tap "Log in" instead.';
+            case 'auth/popup-closed-by-user':
+            case 'auth/cancelled-popup-request':
+              return 'The sign-in window was closed before finishing — please try again.';
+            case 'auth/network-request-failed':
+              return 'Network problem — please check your connection and try again.';
+            case 'auth/too-many-requests':
+              return 'Too many attempts in a row — please wait a little and try again.';
+            case 'auth/user-disabled':
+              return 'This account has been disabled — please ask our staff for help.';
+            default:
+              return 'Sign-in didn\'t work' + (code ? ' (' + code + ')' : '') + ' — please try again.';
+          }
+        }
+
+        function isExistingAccountError(err) {
+          return !!err && (err.code === 'auth/account-exists-with-different-credential' ||
+            err.code === 'auth/credential-already-in-use' ||
+            err.code === 'auth/email-already-in-use');
+        }
+
+        function accountReady() {
+          if (window.firebase && fbAuth) return true;
+          accountMsg('Sign-in isn\'t available right now — you can still scratch and play as a guest.', 'bad');
+          return false;
+        }
+
+        /* Facebook: link to the anonymous account when possible; if the
+           Facebook account already belongs to an existing account, sign in
+           to that one instead. Popup first, redirect if the popup is blocked. */
+        function facebookSignIn() {
+          if (!accountReady()) return;
+          setAccountBusy(true);
+          var provider = new firebase.auth.FacebookAuthProvider();
+          var user = fbAuth.currentUser;
+          var attempt = (user && user.isAnonymous)
+            ? user.linkWithPopup(provider)
+            : fbAuth.signInWithPopup(provider);
+          attempt.then(function () {
+            setAccountBusy(false);
+            accountMsg('Signed in with Facebook ✓ Your referral code and vouchers now follow your account.', 'ok');
+          }).catch(function (err) {
+            if (err && err.code === 'auth/popup-blocked') {
+              accountMsg('The sign-in popup was blocked — taking you to Facebook to finish signing in…', '');
+              if (user && user.isAnonymous) user.linkWithRedirect(provider);
+              else fbAuth.signInWithRedirect(provider);
+              return;
+            }
+            setAccountBusy(false);
+            if (isExistingAccountError(err)) {
+              signInToExistingAccount(err);
+              return;
+            }
+            accountMsg(friendlyAuthError(err, 'facebook'), 'bad');
+          });
+        }
+
+        function signInToExistingAccount(err) {
+          accountMsg('That Facebook account already has an account here — signing you in to it. Its referral code will be used.', '');
+          var cred = (err && err.credential) ? err.credential : null;
+          var p = cred
+            ? fbAuth.signInWithCredential(cred)
+            : fbAuth.signInWithPopup(new firebase.auth.FacebookAuthProvider());
+          p.then(function () {
+            accountMsg('Signed in ✓ Your referral code and vouchers now follow your account.', 'ok');
+          }).catch(function (err2) {
+            accountMsg(friendlyAuthError(err2, 'facebook'), 'bad');
+          });
+        }
+
+        function readEmailCred() {
+          var email = (document.getElementById('accountEmail').value || '').trim();
+          var password = document.getElementById('accountPassword').value || '';
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            accountMsg('Please enter a valid email address.', 'bad');
+            return null;
+          }
+          if (password.length < 6) {
+            accountMsg('Please enter a password of at least 6 characters.', 'bad');
+            return null;
+          }
+          return { email: email, password: password };
+        }
+
+        /* Email register / log in. While anonymous, the credential is linked
+           to the anonymous account so today's draw, the referral code and
+           vouchers carry over; if the email already has an account, we sign
+           in to that account instead and adopt its referral code. */
+        function emailAuth(isRegister) {
+          if (!accountReady()) return;
+          var c = readEmailCred();
+          if (!c) return;
+          setAccountBusy(true);
+          var user = fbAuth.currentUser;
+          function done() {
+            setAccountBusy(false);
+            accountMsg((isRegister ? 'Account created' : 'Signed in') + ' ✓ Your referral code and vouchers now follow your account.', 'ok');
+          }
+          function failed(err) {
+            setAccountBusy(false);
+            if (isExistingAccountError(err)) {
+              fbAuth.signInWithEmailAndPassword(c.email, c.password).then(function () {
+                accountMsg('Signed in ✓ That email already had an account — its referral code is now in use.', 'ok');
+              }).catch(function (err2) {
+                accountMsg(friendlyAuthError(err2, 'email'), 'bad');
+              });
+              return;
+            }
+            accountMsg(friendlyAuthError(err, 'email'), 'bad');
+          }
+          if (user && user.isAnonymous) {
+            var cred = firebase.auth.EmailAuthProvider.credential(c.email, c.password);
+            user.linkWithCredential(cred).then(done).catch(failed);
+          } else if (isRegister) {
+            fbAuth.createUserWithEmailAndPassword(c.email, c.password).then(done).catch(failed);
+          } else {
+            fbAuth.signInWithEmailAndPassword(c.email, c.password).then(done).catch(failed);
+          }
+        }
+
+        function forgotPassword() {
+          if (!accountReady()) return;
+          var email = (document.getElementById('accountEmail').value || '').trim();
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            accountMsg('Enter your email address above first, then tap "Forgot password?".', 'bad');
+            return;
+          }
+          setAccountBusy(true);
+          fbAuth.sendPasswordResetEmail(email).then(function () {
+            setAccountBusy(false);
+            accountMsg('Password reset email sent to ' + email + ' — follow the link in it to set a new password.', 'ok');
+          }).catch(function (err) {
+            setAccountBusy(false);
+            accountMsg(friendlyAuthError(err, 'email'), 'bad');
+          });
+        }
+
+        function accountSignOut() {
+          if (!fbAuth) return;
+          setAccountBusy(true);
+          fbAuth.signOut().then(function () {
+            setAccountBusy(false);
+            accountMsg('Signed out — you\'re playing as a guest again. Sign in any time to get your code and vouchers back.', 'ok');
+          }).catch(function (err) {
+            setAccountBusy(false);
+            accountMsg(friendlyAuthError(err, 'email'), 'bad');
+          });
+        }
+
+        document.getElementById('fbBtn').addEventListener('click', facebookSignIn);
+        document.getElementById('emailLoginBtn').addEventListener('click', function () { emailAuth(false); });
+        document.getElementById('emailRegisterBtn').addEventListener('click', function () { emailAuth(true); });
+        document.getElementById('forgotBtn').addEventListener('click', forgotPassword);
+        document.getElementById('signOutBtn').addEventListener('click', accountSignOut);
+
         /* If the gstatic SDK scripts were blocked, retry once from the npm CDN
            mirror before giving up on the backend. */
         function loadSdkFallback(done) {
@@ -1466,7 +1761,18 @@
         }
 
         function onSignedIn(user) {
+          if (uid && uid !== user.uid) {
+            /* A different identity than before — an existing account signed
+               in after linking failed, or a fresh guest after sign-out.
+               The referral code and rewards must now follow THIS uid:
+               ensureReferralCode looks the code up by ownerUid (creating
+               one under this uid if the account has none yet), and the
+               rewards list reloads for this uid. */
+            myReferralCode = null;
+          }
           uid = user.uid;
+          currentUser = user;
+          renderAccountUI();
           myDocRef = db.collection('draws').doc(uid + '_' + todayKey);
           setBackendState('ready');
           ensureReferralCode();
@@ -1508,6 +1814,12 @@
              new UID — producing duplicate Firestore records for one code. */
           fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function () {});
 
+          /* Surface any error from a redirect sign-in (popup-blocked
+             fallback) once the page comes back from Facebook. */
+          fbAuth.getRedirectResult().catch(function (err) {
+            if (err && err.code) accountMsg(friendlyAuthError(err, 'facebook'), 'bad');
+          });
+
           /* Slow networks get the local card after 9s, but this no longer
              latches: a late sign-in still upgrades the page to 'ready'. */
           setTimeout(function () {
@@ -1515,17 +1827,21 @@
           }, 9000);
 
           fbAuth.onAuthStateChanged(function (user) {
+            currentUser = user;
+            renderAccountUI();
             if (!user) {
-              if (backendState !== 'ready') {
-                fbAuth.signInAnonymously().catch(function (err) {
-                  lastBackendError = (err && err.code) ? err.code : 'auth/unknown';
-                  startLocalFallback();
-                });
-              }
+              /* Signed out (or first visit): fall back to a guest anonymous
+                 session so playing, drawing and staff redeem keep working. */
+              fbAuth.signInAnonymously().catch(function (err) {
+                lastBackendError = (err && err.code) ? err.code : 'auth/unknown';
+                startLocalFallback();
+              });
               return;
             }
-            if (backendState === 'ready') return;
-            onSignedIn(user);
+            /* A linked credential keeps the same uid — nothing to redo.
+               A different uid (existing account, fresh guest) re-runs the
+               sign-in setup so the referral code and rewards follow it. */
+            if (user.uid !== uid || backendState !== 'ready') onSignedIn(user);
           }, function (err) {
             lastBackendError = (err && err.code) ? err.code : 'auth/unknown';
             startLocalFallback();
